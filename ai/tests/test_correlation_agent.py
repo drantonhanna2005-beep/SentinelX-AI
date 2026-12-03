@@ -9,7 +9,6 @@ from ai.schemas.outputs import (
 )
 from ai.contracts.agents.correlation_agent import correlation_agent
 
-
 def make_event(
     event_id,
     minutes=0,
