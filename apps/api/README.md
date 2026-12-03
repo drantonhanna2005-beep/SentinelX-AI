@@ -64,9 +64,22 @@ Start the API from the repository root so the `ai` package is importable:
 python -m uvicorn app.main:app --app-dir apps/api --port 8000
 ```
 
+On Windows with PostgreSQL checkpoints, use the selector event loop required
+by Psycopg's async connections:
+
+```powershell
+python -m uvicorn app.main:app --app-dir apps/api --port 8000 --loop asyncio:SelectorEventLoop
+```
+
 Set `INVESTIGATION_AGENT_REGISTRY` to a trusted `module:factory` on the
 server. The factory must return an `ai.interfaces.AgentRegistry` populated
-with the agents supplied by the investigation team. A missing registration
+with the agents supplied by the investigation team. To run the five team
+agents, use
+`INVESTIGATION_AGENT_REGISTRY=app.integrations.production_agent_registry:build_registry`
+and optionally provide `LLM_API_KEY` with `LLM_PROVIDER=openai`. With a key,
+the Log Analyst sends its investigation context to OpenAI. Without a key,
+the team's deterministic Log Analyst uses the event categories already
+assigned by ingestion. The other agents run locally. A missing registration
 is reported by the graph when it reaches that agent. With the setting empty,
 the API runs the existing evidence-only baseline. The registry in
 `ai.mocks` is for tests.
@@ -76,5 +89,10 @@ and `agent_failed` events and stores the validated output of each completed
 agent. Evidence references and MITRE mappings are retained in the API.
 LangGraph's approval interrupt hands recommendations to the existing
 authenticated approval API. Stored decisions and n8n follow-up are handled
-by FastAPI. This integration uses an in-memory graph checkpointer for the
-execution and does not resume a paused graph after a decision.
+by FastAPI. Once all recommendations have a recorded decision, FastAPI
+resumes the same LangGraph thread. For PostgreSQL, checkpoints use the direct
+`DATABASE_MIGRATION_URL` when configured, with a fallback to `DATABASE_URL`.
+The connection role must be able to initialize the LangGraph checkpoint tables.
+Local SQLite checkpoints default to `sentinelx_checkpoints.db` and can be moved
+with `INVESTIGATION_CHECKPOINT_PATH`. Start a new investigation for legacy runs
+paused with the previous in-memory checkpointer.
