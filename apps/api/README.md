@@ -96,3 +96,26 @@ The connection role must be able to initialize the LangGraph checkpoint tables.
 Local SQLite checkpoints default to `sentinelx_checkpoints.db` and can be moved
 with `INVESTIGATION_CHECKPOINT_PATH`. Start a new investigation for legacy runs
 paused with the previous in-memory checkpointer.
+
+### SOC references
+
+The production registry selects reviewed defensive notes from the normalized
+event categories. In LLM mode it supplies those notes to Log Analyst before
+classification. The API stores the selected references in the run's
+`input_summary.soc_references` and the Investigation Room links to the sources.
+Reference IDs are contextual citations. Evidence IDs still refer to telemetry.
+
+The catalog is versioned in code and retrieval works offline. The text
+sent to the LLM is a reviewed selection of defensive notes, and the links
+point analysts to the original material. The app does not download or index
+whole websites at runtime.
+
+| Source | Context used in investigation |
+| --- | --- |
+| [Threat Hunter Playbook](https://threathunterplaybook.com/) · [GitHub](https://github.com/OTRF/ThreatHunter-Playbook) | Hypotheses and telemetry requirements |
+| [NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) · [Rev. 2 archive PDF](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r2.pdf) | Incident triage and response guidance uses Rev. 3 |
+| [SigmaHQ](https://github.com/SigmaHQ/sigma) · [Rule documentation](https://sigmahq.io/docs/basics/rules.html) | Log-source fit and false-positive review |
+| [Atomic Red Team](https://github.com/redcanaryco/atomic-red-team) | Detection coverage context for relevant endpoint events |
+| [MITRE CTI](https://github.com/mitre/cti) · [ATT&CK T1110](https://attack.mitre.org/techniques/T1110/) | Technique vocabulary and authentication context |
+| [Awesome Threat Detection and Hunting](https://github.com/0x4D31/awesome-threat-detection) | Reading index for analysts and guidance on corroborating references |
+| [Awesome Incident Response](https://github.com/meirwah/awesome-incident-response) | Reading index for evidence collection, triage, and timelines |
