@@ -1,4 +1,5 @@
 import type {
+  AssistantResponse,
   AutomationRun,
   DashboardSummary,
   Incident,
@@ -50,12 +51,14 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => apiFetch<UserProfile>("/auth/me"),
-  dashboardSummary: (signal?: AbortSignal) => apiFetch<DashboardSummary>("/dashboard/summary", { signal }),
+  dashboardSummary: (signal?: AbortSignal) =>
+    apiFetch<DashboardSummary>("/dashboard/summary", { signal }),
   listEvents: (params = "", signal?: AbortSignal) =>
     apiFetch<{ items: SecurityEvent[]; total: number }>(`/events${params}`, { signal }),
-  listIncidents: (signal?: AbortSignal, page = 1) =>
-    apiFetch<{ items: Incident[]; total: number }>(`/incidents?page=${page}&limit=100`, { signal }),
-  getIncident: (id: string, signal?: AbortSignal) => apiFetch<IncidentDetail>(`/incidents/${id}`, { signal }),
+  listIncidents: (params = "?limit=50", signal?: AbortSignal) =>
+    apiFetch<{ items: Incident[]; total: number }>(`/incidents${params}`, { signal }),
+  getIncident: (id: string, signal?: AbortSignal) =>
+    apiFetch<IncidentDetail>(`/incidents/${id}`, { signal }),
   triggerInvestigation: (incidentId: string) =>
     apiFetch<{ investigation_id: string; status: string; stream_url: string }>(
       `/incidents/${incidentId}/investigate`,
@@ -86,20 +89,18 @@ export const api = {
     apiFetch<{ items: AutomationRun[]; total: number }>("/automation/runs?limit=50"),
 };
 
-export interface AssistantAnswer {
-  answer: string;
-  sources: Array<{ title: string; url?: string }>;
-}
-
-const assistantEnabled = import.meta.env.VITE_ASSISTANT_ENABLED === "true";
+export const isAssistantEnabled = (): boolean =>
+  import.meta.env.VITE_ASSISTANT_ENABLED === "true";
 
 export const assistantApi = {
-  enabled: assistantEnabled,
-  ask: (question: string) => {
-    if (!assistantEnabled) return Promise.reject(new Error("Assistant is disabled"));
-    return apiFetch<AssistantAnswer>("/assistant/chat", {
+  ask: async (question: string, signal?: AbortSignal): Promise<AssistantResponse> => {
+    if (!isAssistantEnabled()) {
+      throw new Error("Assistant is disabled");
+    }
+    return apiFetch<AssistantResponse>("/assistant/chat", {
       method: "POST",
       body: JSON.stringify({ question }),
+      signal,
     });
   },
 };
