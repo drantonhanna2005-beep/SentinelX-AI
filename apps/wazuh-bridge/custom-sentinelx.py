@@ -8,14 +8,14 @@ over HTTPS to FastAPI POST /api/v1/integrations/wazuh/alerts.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import sys
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 from urllib import error, request
@@ -42,7 +42,7 @@ def compute_external_id(alert: dict[str, Any]) -> str:
     agent_id = str((alert.get("agent") or {}).get("id", ""))
     rule_id = str((alert.get("rule") or {}).get("id", ""))
     full_log = str(alert.get("full_log", ""))
-    digest = hashlib.sha256(f"{ts}|{agent_id}|{rule_id}|{full_log}".encode("utf-8")).hexdigest()[:24]
+    digest = hashlib.sha256(f"{ts}|{agent_id}|{rule_id}|{full_log}".encode()).hexdigest()[:24]
     return f"wazuh-sha256-{digest}"
 
 
@@ -51,7 +51,7 @@ def build_ingest_payload(alert: dict[str, Any]) -> dict[str, Any]:
     rule = alert.get("rule") or {}
     agent = alert.get("agent") or {}
     data = alert.get("data") or {}
-    timestamp = alert.get("timestamp") or datetime.now(timezone.utc).isoformat()
+    timestamp = alert.get("timestamp") or datetime.now(UTC).isoformat()
 
     return {
         "external_event_id": compute_external_id(alert),
