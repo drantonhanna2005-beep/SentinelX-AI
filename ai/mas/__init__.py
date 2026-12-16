@@ -1,4 +1,4 @@
-﻿"""SentinelX AI Anthropic four-agent MAS package."""
+"""SentinelX AI Anthropic four-agent MAS package."""
 
 from ai.mas.client import (
     AnthropicClient,
@@ -8,6 +8,7 @@ from ai.mas.client import (
     AnthropicMessage,
     AnthropicResponseError,
     AnthropicTransportError,
+    NvidiaNimClient,
     extract_json_object,
     normalize_anthropic_base_url,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "CitationValidationError",
     "LeadSocCommanderOutput",
     "MasSchemaError",
+    "NvidiaNimClient",
     "OffensivePentestOutput",
     "TelemetryForensicsOutput",
     "ThreatIntelMitreOutput",

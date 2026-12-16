@@ -1,5 +1,6 @@
 """v10 Phase 3 report tests: defects (b)-(g), sanitization, 15 A-O sections."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import uuid4
@@ -112,9 +113,7 @@ def test_docx_has_15_sections_mitre_header_placeholders_and_sanitized_text(langu
     dataset.language = language
     doc = Document(BytesIO(render_docx(dataset)))
     paragraphs = "\n".join(p.text for p in doc.paragraphs)
-    tables = "\n".join(
-        cell.text for table in doc.tables for row in table.rows for cell in row.cells
-    )
+    tables = "\n".join(cell.text for table in doc.tables for row in table.rows for cell in row.cells)
     full_text = paragraphs + "\n" + tables
     for letter in "ABCDEFGHIJKLMNO":
         assert f"{letter}. " in paragraphs, f"missing section {letter}"
@@ -262,9 +261,7 @@ async def test_report_service_dedupes_actions_escalates_compromise_and_sanitizes
     assert generated.status_code == 200, generated.text
     doc = Document(BytesIO(generated.content))
     text = "\n".join(p.text for p in doc.paragraphs)
-    table_text = "\n".join(
-        c.text for t in doc.tables for r in t.rows for c in r.cells
-    )
+    table_text = "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
     combined = text + "\n" + table_text
     assert "Likely compromise" in combined
     assert "+30" in combined
@@ -277,3 +274,21 @@ async def test_report_service_dedupes_actions_escalates_compromise_and_sanitizes
     for letter in "ABCDEFGHIJKLMNO":
         assert f"{letter}. " in text
     assert "<script" not in combined
+
+    generated_json = await client.post(
+        "/api/v1/reports/generate",
+        json={
+            "incident_ids": [str(incident_id)],
+            "scope": "full",
+            "language": "en",
+            "format": "json",
+        },
+        headers=headers,
+    )
+    assert generated_json.status_code == 200, generated_json.text
+    assert generated_json.headers["content-type"].startswith("application/json")
+    assert generated_json.headers["content-disposition"].endswith('.json"')
+    report_json = json.loads(generated_json.content)
+    assert report_json["report_id"]
+    assert report_json["summary"]["incidents"] == 1
+    assert report_json["incidents"][0]["id"] == str(incident_id)

@@ -7,6 +7,7 @@ rate limited: ``OpenAILogAnalystModel`` adds bounded jittered retries for HTTP
 429/502/503/504, honours ``Retry-After`` within the request deadline, and can
 fail over to ``LLM_FALLBACK_MODEL`` when configured.
 """
+
 from __future__ import annotations
 
 import random
@@ -31,7 +32,7 @@ from ai.llm_security import (
     resolve_llm_base_url,
     validate_llm_base_url,
 )
-from ai.mas.client import AnthropicClient
+from ai.mas.client import AnthropicClient, FailoverClient, JarvisAIClient, NvidiaNimClient
 from ai.schemas.outputs import AgentInput, LogAnalystOutput
 from ai.triage_cache import TriageResponseCache
 from app.core.config import Settings, get_settings
@@ -44,6 +45,7 @@ OPENAI_HOST = "api.openai.com"
 RETRYABLE_STATUS_CODES = frozenset({429, 502, 503, 504})
 MAX_RETRIES_LIMIT = 5
 MAX_HEADER_VALUE_LENGTH = 512
+
 
 # Indirection keeps retry timing fully mockable in tests (no real sleeps).
 def _sleep(seconds: float) -> None:
@@ -184,7 +186,7 @@ class OpenAILogAnalystModel:
 
         if self._backoff_seconds <= 0 or self._max_backoff_seconds <= 0:
             return 0.0
-        exponential = self._backoff_seconds * (2 ** attempt)
+        exponential = self._backoff_seconds * (2**attempt)
         capped = min(exponential, self._max_backoff_seconds)
         jitter = _uniform(0.0, capped * 0.25) if capped > 0 else 0.0
         return min(capped + jitter, self._max_backoff_seconds)
@@ -300,11 +302,7 @@ class GroundedLogAnalyst(LogAnalystAgent):
         from app.integrations.event_grouping import merge_outputs, split_batches
 
         # Small inputs keep the original single-call path (cache + burst compression).
-        batches = (
-            split_batches(agent_input, size=4)
-            if len(agent_input.events) > 20
-            else [agent_input]
-        )
+        batches = split_batches(agent_input, size=4) if len(agent_input.events) > 20 else [agent_input]
         outputs: list[LogAnalystOutput] = []
         for batch in batches:
             # References are selected per batch: each request stays small but grounded.
@@ -405,26 +403,94 @@ def build_registry(*, settings: Settings | None = None) -> AgentRegistry:
     key = _api_key(resolved)
     registry = build_team_registry()
 
-    # Phase 6: when Anthropic is configured, upgrade ALL FIVE investigation
-    # agents to LLM-backed (AnthropicClient). This never replaces them with the
-    # MAS pipeline; each agent keeps its own schema and responsibility.
+    # When the selected provider is configured, upgrade all five investigation
+    # agents to its compatible client. Each agent keeps its own schema and role.
     if llm_configured(resolved):
-        client = AnthropicClient(
-            api_key=resolved.anthropic_api_key.get_secret_value()
-            if hasattr(resolved.anthropic_api_key, "get_secret_value")
-            else str(resolved.anthropic_api_key),
-            base_url=resolved.anthropic_base_url,
-            version=resolved.anthropic_version,
-            timeout_seconds=resolved.anthropic_timeout_seconds,
-            max_retries=resolved.anthropic_max_retries,
-            backoff_seconds=resolved.anthropic_retry_backoff_seconds,
+        provider = (getattr(resolved, "llm_provider", "") or "").strip().casefold()
+        llm_base_url = (getattr(resolved, "llm_base_url", "") or "").casefold()
+        use_nvidia = provider == "nvidia" or (
+            provider != "anthropic" and "integrate.api.nvidia.com" in llm_base_url
         )
+        nvidia_key = getattr(resolved, "nvidia_api_key", None)
+        nvidia_value = (
+            nvidia_key.get_secret_value().strip()
+            if hasattr(nvidia_key, "get_secret_value")
+            else str(nvidia_key or "").strip()
+        )
+        if use_nvidia:
+            jarvis_key = getattr(resolved, "jarvisai_api_key", None)
+            jarvis_value = (
+                jarvis_key.get_secret_value().strip()
+                if hasattr(jarvis_key, "get_secret_value")
+                else str(jarvis_key or "").strip()
+            )
+            jarvis_client = (
+                JarvisAIClient(
+                    api_key=jarvis_value,
+                    base_url=resolved.jarvisai_base_url,
+                    fallback_models=[str(getattr(resolved, "jarvisai_fallback_model", "") or "").strip()],
+                    timeout_seconds=resolved.llm_timeout_seconds,
+                    max_retries=resolved.llm_max_retries,
+                    backoff_seconds=resolved.llm_retry_backoff_seconds,
+                    max_backoff_seconds=resolved.llm_retry_max_backoff_seconds,
+                )
+                if jarvis_value
+                else None
+            )
+            if nvidia_value:
+                primary_client = NvidiaNimClient(
+                    api_key=nvidia_value,
+                    base_url=resolved.llm_base_url,
+                    timeout_seconds=resolved.llm_timeout_seconds,
+                    max_retries=resolved.llm_max_retries,
+                    backoff_seconds=resolved.llm_retry_backoff_seconds,
+                    max_backoff_seconds=resolved.llm_retry_max_backoff_seconds,
+                )
+                client = (
+                    FailoverClient(
+                        primary_client,
+                        backup=jarvis_client,
+                        backup_model=resolved.jarvisai_model,
+                    )
+                    if jarvis_client
+                    else primary_client
+                )
+                model = resolved.llm_model
+            elif jarvis_client:
+                client = FailoverClient(jarvis_client, backup_model=resolved.jarvisai_model)
+                model = resolved.jarvisai_model
+            else:
+                raise RuntimeError("Neither NVIDIA nor JarvisAI is configured")
+        else:
+            api_key = resolved.anthropic_api_key
+            anthropic_value = (
+                api_key.get_secret_value().strip()
+                if hasattr(api_key, "get_secret_value")
+                else str(api_key or "").strip()
+            )
+            if not anthropic_value:
+                raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+            client = AnthropicClient(
+                api_key=anthropic_value,
+                base_url=resolved.anthropic_base_url,
+                version=resolved.anthropic_version,
+                timeout_seconds=resolved.anthropic_timeout_seconds,
+                max_retries=resolved.anthropic_max_retries,
+                backoff_seconds=resolved.anthropic_retry_backoff_seconds,
+            )
+            model = resolved.anthropic_model
         llm_registry = build_llm_investigation_registry(
             client=client,
-            model=resolved.anthropic_model,
+            model=model,
             max_tokens=resolved.anthropic_max_tokens,
         )
-        for name in ("log_analyst", "correlation_agent", "threat_hunter", "incident_analyst", "response_advisor"):
+        for name in (
+            "log_analyst",
+            "correlation_agent",
+            "threat_hunter",
+            "incident_analyst",
+            "response_advisor",
+        ):
             registry.register(name, llm_registry.get(name))
         return registry
 

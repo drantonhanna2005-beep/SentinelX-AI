@@ -75,6 +75,14 @@ class Settings(BaseSettings):
     # Optional attribution headers, sent only when the base URL is OpenRouter.
     llm_http_referer: str = ""
     llm_x_title: str = ""
+    # Optional NVIDIA NIM API key (used when LLM_PROVIDER=nvidia).
+    nvidia_api_key: SecretStr | None = None
+    # JarvisAI OpenAI-compatible backup provider.
+    jarvisai_api_key: SecretStr | None = None
+    jarvisai_base_url: str = "https://jarvisai.to/v1"
+    jarvisai_model: str = "gpt-6.1-sol"
+    jarvisai_fallback_model: str = "gpt-6-astra"
+
     # Anthropic four-agent MAS (Phase 6). Never log or expose the API key.
     anthropic_api_key: SecretStr | None = None
     anthropic_base_url: str = "https://api.anthropic.com"
@@ -122,7 +130,9 @@ class Settings(BaseSettings):
             if len(secret.strip()) < 32 or secret.startswith(("dev-", "replace-with-")):
                 raise ValueError(f"{name} must use a dedicated secret of at least 32 characters")
         if self.database_url.strip().casefold().startswith("sqlite"):
-            raise ValueError("DATABASE_URL must be PostgreSQL outside development/local/test (SQLite loses data and checkpoints on restart)")
+            raise ValueError(
+                "DATABASE_URL must be PostgreSQL outside development/local/test (SQLite loses data and checkpoints on restart)"
+            )
         return self
 
     @property
