@@ -11,93 +11,102 @@ import {
   Layers,
   BarChart3,
   Settings,
-  User,
   Bell,
   LogOut,
-  Menu,
-  ChevronLeft,
-  ArrowRight,
-  Activity,
-  ShieldCheck,
+  PanelLeftClose,
   Server,
   Zap,
-  FileText,
-  Search,
+  BrainCircuit,
 } from 'lucide-react';
+import BrandEmblem from './BrandEmblem';
 
 const NAV_ITEMS = [
-  { id: 'soc-overview', label: 'SOC Overview', icon: LayoutDashboard, group: 'main' },
-  { id: 'live-events', label: 'Live Events', icon: AlertCircle, group: 'main' },
-  { id: 'incident-center', label: 'Incident Center', icon: ShieldAlert, group: 'main' },
-  { id: 'investigation-room', label: 'AI Investigation', icon: Bot, group: 'main' },
-  { id: 'attack-timeline', label: 'Attack Timeline', icon: Timeline, group: 'main' },
-  { id: 'response-center', label: 'Response Center', icon: HardHat, group: 'main' },
-  { id: 'automation-center', label: 'Automation Center', icon: Zap, group: 'main' },
-  { id: 'agents-infrastructure', label: 'Agents & Infrastructure', icon: Server, group: 'main' },
-  { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, group: 'management' },
-  { id: 'settings', label: 'Settings', icon: Settings, group: 'management' },
+  { id: 'soc-overview', labelAr: 'نظرة عامة على SOC', labelEn: 'SOC Overview', icon: LayoutDashboard, group: 'main' },
+  { id: 'live-events', labelAr: 'الأحداث المباشرة', labelEn: 'Live Events', icon: AlertCircle, group: 'main' },
+  { id: 'incident-center', labelAr: 'مركز الحوادث', labelEn: 'Incident Center', icon: ShieldAlert, group: 'main' },
+  { id: 'investigation-room', labelAr: 'التحقيق بالذكاء الاصطناعي', labelEn: 'AI Investigation', icon: Bot, group: 'main' },
+  { id: 'mas', labelAr: 'تحليل Anthropic MAS', labelEn: 'Anthropic MAS', icon: BrainCircuit, group: 'main' },
+  { id: 'attack-timeline', labelAr: 'الخط الزمني للهجوم', labelEn: 'Attack Timeline', icon: Timeline, group: 'main' },
+  { id: 'response-center', labelAr: 'مركز الاستجابة', labelEn: 'Response Center', icon: HardHat, group: 'main' },
+  { id: 'automation-center', labelAr: 'مركز الأتمتة', labelEn: 'Automation Center', icon: Zap, group: 'main' },
+  { id: 'agents-infrastructure', labelAr: 'الوكلاء والبنية التحتية', labelEn: 'Agents & Infrastructure', icon: Server, group: 'main' },
+  { id: 'reports', labelAr: 'التقارير والتحليلات', labelEn: 'Reports & Analytics', icon: BarChart3, group: 'management' },
+  { id: 'notifications', labelAr: 'الإشعارات', labelEn: 'Notifications', icon: Bell, group: 'management' },
+  { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', icon: Settings, group: 'management' },
 ];
 
 const GROUP_LABELS = {
-  main: 'الرئيسي',
-  management: 'الإدارة',
+  main: { ar: 'القائمة الرئيسية', en: 'Main' },
+  management: { ar: 'الإدارة', en: 'Management' },
 };
 
-export default function Sidebar({ collapsed, user, setCollapsed }) {
-  const { t } = useLanguage();
+export default function Sidebar({
+  collapsed,
+  user,
+  setCollapsed,
+  mobileOpen = false,
+  setMobileOpen,
+  isMobile = false,
+}) {
+  const { lang } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const collapsedState = collapsed ?? false;
   const setCollapsedState = (v) => setCollapsed && setCollapsed(v);
+  const L = (ar, en) => (lang === 'en' ? en : ar);
 
   const isActive = (path) => {
     const currentPath = location.pathname;
     return currentPath === path || currentPath.startsWith(path + '/');
   };
 
-  
-
   return (
     <aside
-      className={`fixed inset-y-0 start-0 z-50 w-64 bg-[#08131A] border-e border-[#17292F] flex flex-col transition-all duration-300 ${
-        collapsedState ? 'rtl:translate-x-full ltr:-translate-x-full md:translate-x-0' : ''
-      }`}
+      id="app-sidebar"
+      aria-label={L('الشريط الجانبي', 'Sidebar')}
+      className={`app-sidebar fixed inset-y-0 start-0 z-50 flex w-64 flex-col border-e border-line bg-surface-alt ${
+        collapsedState ? 'is-collapsed' : ''
+      } ${mobileOpen ? 'is-mobile-open' : ''}`}
     >
-      <div className="flex items-center justify-between p-6 border-b border-[#17292F]">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-gradient-to-br from-[#2DD4BF] to-[#A78BFA] rounded-lg flex items-center justify-center shadow-lg shadow-[#2DD4BF]/20">
-            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-          </div>
-          <span className="text-xl font-bold text-white tracking-tight">SentinelX-AI</span>
-        </div>
-        {collapsedState ? (
+      <div className="flex items-center justify-between p-4 lg:p-5 border-b border-line">
+        <button
+          type="button"
+          onClick={() => {
+            navigate('/soc-overview');
+            setMobileOpen?.(false);
+          }}
+          className="flex items-center gap-3 rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          aria-label="SentinelX-AI"
+        >
+          <BrandEmblem className="w-9 h-9 shrink-0" />
+          <span className="text-lg font-bold text-content tracking-tight whitespace-nowrap">SentinelX-AI</span>
+        </button>
+        {((isMobile && mobileOpen) || (!isMobile && !collapsedState)) && (
           <button
-            onClick={() => setCollapsedState(false)}
-            className="p-2 hover:bg-[#17292F] rounded-lg transition-colors text-[#94A3B8]"
-            aria-label={t("توسيع الشريط الجانبي")}
+            type="button"
+            data-testid="sidebar-toggle"
+            onClick={() => {
+              if (isMobile) setMobileOpen?.(false);
+              else setCollapsedState(true);
+            }}
+            className="inline-flex rounded-lg p-2 text-muted transition-colors hover:bg-line hover:text-content"
+            aria-label={L('طي الشريط الجانبي', 'Collapse sidebar')}
+            title={L('طي الشريط الجانبي', 'Collapse sidebar')}
+            aria-controls="app-sidebar"
+            aria-expanded
           >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        ) : (
-          <button
-            onClick={() => setCollapsedState(true)}
-            className="p-2 hover:bg-[#17292F] rounded-lg transition-colors text-[#94A3B8]"
-            aria-label={t("إغلاق الشريط الجانبي")}
-          >
-            <Menu className="w-5 h-5" />
+            <PanelLeftClose className="w-5 h-5" />
           </button>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+      <div className="flex-1 overflow-y-auto p-3 space-y-5">
         {Object.entries(GROUP_LABELS).map(([group, label]) => {
           const items = NAV_ITEMS.filter((i) => i.group === group);
           return (
-            <div key={group} className="space-y-2">
-              <h3 className="text-xs font-semibold text-[#64748B] uppercase tracking-wider mb-2 px-2">
-                {t(label)}
+            <div key={group} className="space-y-1.5">
+              <h3 className="text-xs font-semibold text-dim uppercase tracking-wider mb-2 px-2">
+                {L(label.ar, label.en)}
               </h3>
               <div className="space-y-1">
                 {items.map((item) => {
@@ -106,15 +115,22 @@ export default function Sidebar({ collapsed, user, setCollapsed }) {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => navigate(`/${item.id}`)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 border border-transparent ${
+                      type="button"
+                      onClick={() => {
+                        navigate(`/${item.id}`);
+                        setMobileOpen?.(false);
+                      }}
+                      aria-current={active ? 'page' : undefined}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 border border-transparent ${
                         active
-                          ? 'bg-[#2DD4BF]/10 border-[#2DD4BF]/30 text-[#2DD4BF] shadow-glow-blue'
-                          : 'text-[#94A3B8] hover:text-white hover:bg-[#17292F]/50 hover:border-[#17292F]/50'
+                          ? 'bg-accent/10 border-accent/30 text-accent shadow-glow-blue'
+                          : 'text-muted hover:text-content hover:bg-line/50 hover:border-line/50'
                       }`}
                     >
-                      <Icon className={`w-5 h-5 ${active ? 'text-[#2DD4BF]' : 'text-[#64748B]'}`} />
-                      <span className={active ? 'font-semibold' : 'font-normal'}>{item.label}</span>
+                      <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-accent' : 'text-dim'}`} aria-hidden="true" />
+                      <span className={active ? 'font-semibold' : 'font-normal'}>
+                        {L(item.labelAr, item.labelEn)}
+                      </span>
                     </button>
                   );
                 })}
@@ -124,33 +140,34 @@ export default function Sidebar({ collapsed, user, setCollapsed }) {
         })}
       </div>
 
-      <div className="p-4 border-t border-[#17292F]">
-        <div className="flex items-center gap-3 p-3 bg-[#0B171D] rounded-xl border border-[#17292F]/50">
-          <div className="w-10 h-10 rounded-full bg-[#0B171D] border border-[#17292F] flex items-center justify-center overflow-hidden">
+      <div className="p-4 border-t border-line">
+        <div className="flex items-center gap-3 p-3 bg-surface rounded-xl border border-line/50">
+          <div className="w-10 h-10 rounded-full bg-surface border border-line flex items-center justify-center overflow-hidden shrink-0">
             {user?.avatar ? (
-              <img src={user.avatar} alt="User" className="w-full h-full object-cover" />
+              <img src={user.avatar} alt={L('صورة المستخدم', 'User avatar')} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full bg-[#2DD4BF]/20 flex items-center justify-center">
-                {user?.name?.charAt(0) || 'U'}
+              <div className="w-full h-full bg-accent/20 flex items-center justify-center text-accent" aria-hidden="true">
+                {user?.name?.charAt(0) || user?.full_name?.charAt(0) || 'S'}
               </div>
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">{user?.name || t('المستخدم')}</p>
-            <p className="text-xs text-[#64748B] truncate">{user?.email || ''}</p>
+            <p className="text-sm font-medium text-content truncate">
+              {user?.name || user?.full_name || L('المستخدم', 'User')}
+            </p>
+            <p className="text-xs text-dim truncate">{user?.email || ''}</p>
+            <p className="text-xs text-dim truncate">{user?.role || ''}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-            <span className="text-xs text-[#10B981] font-medium">{t('متصل')}</span>
-          </div>
+          <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
         </div>
         <div className="mt-3">
           <button
+            type="button"
             onClick={() => navigate('/logout')}
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-[#94A3B8] hover:text-white hover:bg-[#17292F]/50 rounded-lg transition-colors"
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-muted hover:text-content hover:bg-line/50 rounded-lg transition-colors"
           >
-            <LogOut className="w-4 h-4" />
-            {t('تسجيل الخروج')}
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            {L('تسجيل الخروج', 'Sign out')}
           </button>
         </div>
       </div>

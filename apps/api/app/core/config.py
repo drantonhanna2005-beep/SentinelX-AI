@@ -10,8 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Typed configuration aligned with .env.example."""
 
+    # Settings precedence: process env > root .env > apps/api/.env > current dir .env.
+    # Use lru_cache on get_settings(); any .env edit requires a backend restart.
+    _repo_root = Path(__file__).resolve().parents[4]
     model_config = SettingsConfigDict(
-        env_file=(Path(__file__).resolve().parents[4] / ".env", ".env"),
+        env_file=(
+            _repo_root / ".env",
+            _repo_root / "apps" / "api" / ".env",
+            Path(".env"),
+        ),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -23,11 +30,28 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     seed_demo_users: bool = True
+    enable_docs_in_prod: bool = False
+    trusted_proxy_enabled: bool = False
+    trusted_proxy_ips: str = ""
+
+    # Rate limiting
+    rate_limit_enabled: bool = True
+    api_rate_limit_requests: int = Field(default=300, ge=1)
+    api_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    login_rate_limit_attempts: int = Field(default=5, ge=1)
+    login_rate_limit_window_seconds: int = Field(default=300, ge=1)
+    search_rate_limit_requests: int = Field(default=60, ge=1)
+    search_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
     # Authentication & Security
     jwt_secret_key: str = "dev-secret-key-change-in-production-32b"
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60
+    # "scrypt" (default) or "argon2" when argon2-cffi is installed.
+    password_hash_scheme: str = "scrypt"
+    bootstrap_admin_email: str = ""
+    bootstrap_admin_password: SecretStr | None = None
+    bootstrap_admin_name: str = "SentinelX Administrator"
 
     # Database (defaults to local SQLite async for dev/test when Neon URL is unset)
     database_url: str = "sqlite+aiosqlite:///./sentinelx_dev.db"
@@ -51,6 +75,15 @@ class Settings(BaseSettings):
     # Optional attribution headers, sent only when the base URL is OpenRouter.
     llm_http_referer: str = ""
     llm_x_title: str = ""
+    # Anthropic four-agent MAS (Phase 6). Never log or expose the API key.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str = "https://api.anthropic.com"
+    anthropic_model: str = "claude-sonnet-4-5"
+    anthropic_version: str = "2023-06-01"
+    anthropic_timeout_seconds: float = Field(default=60, gt=0)
+    anthropic_max_retries: int = Field(default=2, ge=0, le=5)
+    anthropic_retry_backoff_seconds: float = Field(default=0.5, ge=0, le=60)
+    anthropic_max_tokens: int = Field(default=2048, ge=256, le=8192)
     # Log Analyst triage cache & alert-burst compression (deterministic, offline).
     # The cache is bounded and short-lived; disable it to always call the LLM.
     log_analyst_cache_enabled: bool = True
@@ -59,6 +92,10 @@ class Settings(BaseSettings):
     log_analyst_burst_threshold: int = Field(default=3, ge=1)
     investigation_agent_registry: str = ""
     investigation_checkpoint_path: str = "./sentinelx_checkpoints.db"
+    # Dev-only escape hatch: when True and no LLM is configured, the
+    # investigation pipeline and /assistant/chat may return the deterministic
+    # fallback (marked honestly). Defaults to False (fail closed with 503).
+    enable_dev_fallback: bool = False
 
     # Correlation defaults
     correlation_window_minutes: int = 30
